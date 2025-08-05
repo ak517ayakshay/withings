@@ -1,0 +1,351 @@
+"""
+================================================================================
+Withings Integration API Specification
+
+"""
+
+from typing import List, Dict, Any, Optional
+from pydantic import BaseModel, Field, EmailStr
+from fastapi import Query, Body
+from datetime import datetime
+
+
+# ================================================================================
+# REQUEST/RESPONSE MODELS
+# ================================================================================
+
+class Address(BaseModel):
+    """Shipping address for device delivery"""
+    name: str = Field(..., description="Full name of the recipient")
+    company_name: Optional[str] = Field(None, description="Name of the company")
+    email: EmailStr = Field(..., description="Email address of the recipient")
+    telephone: Optional[str] = Field(None, description="Phone number in E.164 format")
+    address1: str = Field(..., description="Primary address")
+    address2: Optional[str] = Field(None, description="Additional address details")
+    city: str = Field(..., description="City of the recipient")
+    zip: str = Field(..., description="ZIP or postal code")
+    state: Optional[str] = Field(None, description="State in ISO2 format")
+    country: str = Field(..., description="Country in ISO2 format")
+
+
+class DeviceOrderRequest(BaseModel):
+    """Device order request"""
+    member_id: str = Field(..., description="Alyf member ID")
+    device_type: str = Field(..., description="Type of device to order")
+    device_model: str = Field(..., description="Specific device model")
+    quantity: int = Field(1, description="Quantity of devices")
+    shipping_address: Address = Field(..., description="Shipping address")
+    user_info: Dict[str, Any] = Field(..., description="User information")
+
+
+class DeviceOrderResponse(BaseModel):
+    """Device order response"""
+    order_id: str = Field(..., description="Withings order ID")
+    user_code: str = Field(..., description="Authorization code for token exchange")
+    status: str = Field(..., description="Order status")
+    tracking_info: Optional[Dict[str, Any]] = Field(None, description="Tracking information")
+
+
+class NotificationPayload(BaseModel):
+    """Webhook notification payload from Withings"""
+    userid: int = Field(..., description="Withings user ID")
+    deviceid: Optional[str] = Field(None, description="Device ID")
+    appli: int = Field(..., description="Notification category")
+    startdate: Optional[int] = Field(None, description="Start timestamp")
+    enddate: Optional[int] = Field(None, description="End timestamp")
+    date: Optional[str] = Field(None, description="Event date")
+    action: Optional[str] = Field(None, description="Action type")
+    customer_id: Optional[str] = Field(None, description="Customer ID")
+    customer_ref: Optional[str] = Field(None, description="Customer reference")
+    status: Optional[str] = Field(None, description="Order status")
+    parcel_status: Optional[str] = Field(None, description="Parcel status")
+    carrier: Optional[str] = Field(None, description="Carrier name")
+    carrier_service: Optional[str] = Field(None, description="Carrier service")
+    tracking_number: Optional[str] = Field(None, description="Tracking number")
+    is_replacement: Optional[bool] = Field(None, description="Is replacement order")
+    original_customer_ref: Optional[str] = Field(None, description="Original customer reference")
+    original_serial_number: Optional[str] = Field(None, description="Original serial number")
+
+
+class HealthDataRequest(BaseModel):
+    """Request for fetching health data"""
+    member_id: str = Field(..., description="Alyf member ID")
+    start_date: int = Field(..., description="Start timestamp")
+    end_date: int = Field(..., description="End timestamp")
+    data_types: Optional[List[str]] = Field(None, description="Types of data to fetch")
+
+
+class HealthDataResponse(BaseModel):
+    """Response containing health measurements"""
+    member_id: str = Field(..., description="Alyf member ID")
+    measurements: List[Dict[str, Any]] = Field(..., description="Health measurements")
+    data_types: List[str] = Field(..., description="Types of data retrieved")
+
+
+# ================================================================================
+# API ENDPOINT SPECIFICATIONS
+# ================================================================================
+
+class WithingsAPIEndpoints:
+    """
+    Specification of existing Withings integration API endpoints (currently implemented)
+    """
+
+    @staticmethod
+    def order_device(request: DeviceOrderRequest) -> DeviceOrderResponse:
+        """
+        POST /api/v1/withings/order/device
+        
+        Order a Withings device for a program member
+        
+        Request Body: DeviceOrderRequest
+        - member_id: Alyf member ID
+        - device_type: Type of device to order
+        - device_model: Specific device model
+        - quantity: Number of devices
+        - shipping_address: Delivery address
+        - user_info: Member information (email, name, etc.)
+        
+        Response: DeviceOrderResponse
+        - order_id: Withings order ID for tracking
+        - user_code: Authorization code for token exchange
+        - status: Current order status
+        - tracking_info: Shipping tracking information
+        
+        Example Request:
+        {
+            "member_id": "member_12345",
+            "device_type": "bp_monitor",
+            "device_model": "WBPX01",
+            "quantity": 1,
+            "shipping_address": {
+                "name": "John Doe",
+                "email": "john@example.com",
+                "address1": "123 Main St",
+                "city": "Boston",
+                "zip": "02101",
+                "state": "MA",
+                "country": "US"
+            },
+            "user_info": {
+                "email": "john@example.com",
+                "phone": "+1234567890"
+            }
+        }
+        
+        Example Response:
+        {
+            "order_id": "WO_12345",
+            "user_code": "abc123xyz",
+            "status": "CREATED",
+            "tracking_info": null
+        }
+        """
+        pass
+
+    @staticmethod
+    def exchange_authorization_code(member_id: str = Query(..., description="Alyf member ID")) -> Dict[str, Any]:
+        """
+        POST /api/v1/withings/auth/exchange-code
+        
+        Exchange authorization code for access and refresh tokens
+        
+        Query Parameters:
+        - member_id: Alyf member ID
+        
+        Response:
+        {
+            "message": "Successfully exchanged authorization code for tokens",
+            "userid": 12345
+        }
+        """
+        pass
+
+    @staticmethod
+    def subscribe_notifications(
+        member_id: str = Query(..., description="Alyf member ID"),
+        appli: int = Query(..., description="Notification category"),
+        callback_url: str = Query(..., description="Callback URL for notifications")
+    ) -> Dict[str, Any]:
+        """
+        POST /api/v1/withings/notifications/subscribe
+        
+        Subscribe to health data notifications for a member
+        
+        Query Parameters:
+        - member_id: Alyf member ID
+        - appli: Notification category (1=weight, 2=temperature, 4=blood pressure, etc.)
+        - callback_url: URL to receive notifications
+        
+        Response:
+        {
+            "message": "Successfully subscribed to notifications for category 4",
+            "category": "Pressure data"
+        }
+        """
+        pass
+
+    @staticmethod
+    def webhook_notification(payload: NotificationPayload = Body(...)) -> Dict[str, str]:
+        """
+        POST /api/v1/withings/notifications/webhook
+        
+        Webhook endpoint to receive notifications from Withings
+        
+        Request Body: NotificationPayload
+        
+        Response:
+        {
+            "status": "ok"
+        }
+        
+        Note: This endpoint processes different types of notifications:
+        - Health data measurements (BP, weight, etc.)
+        - Order status updates
+        - User profile actions
+        """
+        pass
+
+    @staticmethod
+    def fetch_health_data(request: HealthDataRequest) -> HealthDataResponse:
+        """
+        POST /api/v1/withings/health-data/fetch
+        
+        Fetch health data for a member from specific time range
+        
+        Request Body: HealthDataRequest
+        Response: HealthDataResponse
+        """
+        pass
+
+
+# ================================================================================
+# NOTIFICATION CATEGORIES REFERENCE
+# ================================================================================
+
+NOTIFICATION_CATEGORIES = {
+    1: {"scope": "user.metrics", "description": "Weight-related data", "service": "Measure - Getmeas"},
+    2: {"scope": "user.metrics", "description": "Temperature data", "service": "Measure - Getmeas"},
+    4: {"scope": "user.metrics", "description": "Pressure data", "service": "Measure - Getmeas"},
+    16: {"scope": "users.activity", "description": "Activity data", "service": "Measure v2 - Getactivity"},
+    44: {"scope": "users.activity", "description": "Sleep data", "service": "Sleep v2 - Get"},
+    46: {"scope": "user.info", "description": "User profile actions", "service": None},
+    50: {"scope": "user.sleepevents", "description": "Bed in event", "service": None},
+    51: {"scope": "user.sleepevents", "description": "Bed out event", "service": None},
+    52: {"scope": "user.sleepevents", "description": "Inflate done event", "service": None},
+    53: {"scope": "n/a", "description": "No account associated", "service": "User v2 - Activate"},
+    54: {"scope": "user.metrics", "description": "ECG data", "service": "Heart v2 - List"},
+    55: {"scope": "user.metrics", "description": "ECG measure failed", "service": None},
+    58: {"scope": "user.metrics", "description": "Glucose data", "service": "Measure - Getmeas"},
+    60: {"scope": "user.data", "description": "Survey data", "service": "Answers v2 - Get"}
+}
+
+
+# ================================================================================
+# SUPPORTED DEVICES REFERENCE
+# ================================================================================
+
+SUPPORTED_DEVICES = [
+    {
+        "partner_ref": "WSCA03X",
+        "name": "Body Cardio",
+        "device_type": "scale",
+        "description": "Heart health & body composition WiFi scale",
+        "available": True
+    },
+    {
+        "partner_ref": "WSCA02X",
+        "name": "Body+",
+        "device_type": "scale", 
+        "description": "Body composition WiFi scale",
+        "available": True
+    },
+    {
+        "partner_ref": "WSCA07X",
+        "name": "Body Scan",
+        "device_type": "scale",
+        "description": "Health checkup WiFi scale with segmental analysis",
+        "available": True
+    },
+    {
+        "partner_ref": "WBPX01",
+        "name": "BPM Connect",
+        "device_type": "bp_monitor",
+        "description": "Wireless blood pressure monitor",
+        "available": True
+    },
+    {
+        "partner_ref": "WBPX02",
+        "name": "BPM Core",
+        "device_type": "bp_monitor",
+        "description": "Blood pressure monitor with ECG and stethoscope",
+        "available": True
+    },
+    {
+        "partner_ref": "WBPX03",
+        "name": "BPM Vision",
+        "device_type": "bp_monitor",
+        "description": "Blood pressure monitor with built-in display",
+        "available": True
+    },
+    {
+        "partner_ref": "WTHX01",
+        "name": "Thermo",
+        "device_type": "thermo",
+        "description": "Temporal smart thermometer",
+        "available": True
+    },
+    {
+        "partner_ref": "WSCA09X",
+        "name": "Body Smart",
+        "device_type": "scale",
+        "description": "WiFi smart scale",
+        "available": True
+    },
+    {
+        "partner_ref": "WSWA01X",
+        "name": "ScanWatch",
+        "device_type": "activity_tracker",
+        "description": "Hybrid smartwatch with ECG & SpO2",
+        "available": True
+    },
+    {
+        "partner_ref": "WSWA02X",
+        "name": "ScanWatch 2",
+        "device_type": "activity_tracker",
+        "description": "Next-gen hybrid smartwatch",
+        "available": True
+    }
+]
+
+
+# ================================================================================
+# CURRENT STATUS SUMMARY 
+# ================================================================================
+
+"""
+EXISTING WITHINGS ENDPOINTS - READY FOR USE:
+
+✅ POST /api/v1/withings/order/device
+   - Creates Withings user account and orders device
+   - Returns order_id and user_code for tracking
+
+✅ POST /api/v1/withings/auth/exchange-code  
+   - Exchanges authorization code for access tokens
+   - Required for health data access
+
+✅ POST /api/v1/withings/notifications/subscribe
+   - Subscribe to health data notifications 
+   - Configure webhook callbacks
+
+✅ POST /api/v1/withings/notifications/webhook
+   - Receives webhooks from Withings
+   - Processes health data and order updates
+
+✅ POST /api/v1/withings/health-data/fetch
+   - Manually fetch health measurements
+   - Retrieves data for specified time ranges
+
+SUPPORTED DEVICES: 10 models including BP monitors, scales, smartwatches
+NOTIFICATION TYPES: 11 categories covering vitals, activity, sleep data
+"""
